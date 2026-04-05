@@ -1,0 +1,1571 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>InductCalc — 麻酔導入薬用量計算</title>
+<style>
+:root {
+  --bg: #0d0d0f;
+  --bg2: #161618;
+  --bg3: #1e1e22;
+  --border: #2a2a30;
+  --text: #f0f0f5;
+  --text2: #9090a0;
+  --text3: #606070;
+  --accent: #5b8cf7;
+  --accent2: #3a6be0;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+  --success: #22c55e;
+  --rsi-on: #f59e0b;
+  --badge-lbw: #7c3aed;
+  --badge-tbw: #0891b2;
+  --badge-ibw: #059669;
+  --r: 8px;
+  --r2: 12px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; color-scheme: dark; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+  padding-bottom: 40px;
+}
+
+/* --- HEADER --- */
+.header {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 640px;
+  margin: 0 auto;
+}
+.header h1 {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--text);
+  line-height: 1.2;
+}
+.header h1 span {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text2);
+  margin-top: 2px;
+  letter-spacing: 0;
+}
+
+/* RSI toggle */
+.rsi-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 6px 14px;
+  min-height: 44px;
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.rsi-toggle:active { transform: scale(0.97); }
+.rsi-toggle.active {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: var(--rsi-on);
+}
+.rsi-toggle-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--text3);
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+.rsi-toggle.active .rsi-toggle-dot { background: var(--rsi-on); }
+.rsi-toggle-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text2);
+  letter-spacing: 0.5px;
+  transition: color 0.2s;
+}
+.rsi-toggle.active .rsi-toggle-label { color: var(--rsi-on); }
+
+/* --- MAIN CONTENT --- */
+.content {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 12px;
+}
+
+/* --- SECTION CARDS --- */
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  margin-top: 12px;
+  overflow: hidden;
+}
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border);
+}
+.card-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+.card-body { padding: 12px 16px; }
+
+/* --- PATIENT INFO INPUTS --- */
+.input-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.input-group { display: flex; flex-direction: column; gap: 4px; }
+.input-group label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.input-group input {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+  padding: 10px 12px;
+  width: 100%;
+  min-height: 48px;
+  outline: none;
+  transition: border-color 0.15s;
+  -webkit-appearance: none;
+}
+.input-group input:focus { border-color: var(--accent); }
+.input-group input::placeholder { color: var(--text3); font-size: 14px; font-weight: 400; }
+.input-unit {
+  font-size: 11px;
+  color: var(--text3);
+  margin-top: 2px;
+}
+
+/* Sex selector */
+.sex-selector {
+  display: flex;
+  gap: 6px;
+  height: 48px;
+}
+.sex-btn {
+  flex: 1;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  color: var(--text2);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 44px;
+  transition: all 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.sex-btn.active {
+  background: var(--accent2);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* Weight summary */
+.weight-summary {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--bg3);
+  border-radius: var(--r);
+  flex-wrap: wrap;
+}
+.weight-item { flex: 1; min-width: 80px; }
+.weight-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 2px;
+}
+.weight-value {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+.weight-value.empty { color: var(--text3); }
+
+/* --- BANNERS --- */
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--r);
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.banner-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+.banner.warn {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  color: #fbbf24;
+}
+.banner.danger {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #f87171;
+}
+.banner.info {
+  background: rgba(91, 140, 247, 0.1);
+  border: 1px solid rgba(91, 140, 247, 0.3);
+  color: #93b4fb;
+}
+.banner.sugammadex {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+  margin-top: 8px;
+}
+
+/* --- CONTRAINDICATION CHECKBOXES --- */
+.ci-section { padding: 10px 16px 12px; }
+.ci-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ci-title button {
+  background: none;
+  border: none;
+  color: var(--text3);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: color 0.15s;
+  margin-left: auto;
+}
+.ci-title button:hover { color: var(--text2); }
+.ci-checks { display: flex; flex-direction: column; gap: 6px; }
+.ci-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--bg3);
+  border-radius: var(--r);
+  cursor: pointer;
+  min-height: 44px;
+  -webkit-tap-highlight-color: transparent;
+}
+.ci-check-row input[type="checkbox"] {
+  width: 20px; height: 20px;
+  border-radius: 4px;
+  accent-color: var(--danger);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ci-check-label {
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+/* --- RSI SECTION --- */
+.rsi-section {
+  padding: 12px 16px;
+}
+.rsi-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--rsi-on);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 10px;
+}
+.rsi-selector {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.rsi-sel-btn {
+  flex: 1;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 4px;
+  min-height: 44px;
+  cursor: pointer;
+  transition: all 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.rsi-sel-btn.active {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: var(--rsi-on);
+  color: #fbbf24;
+}
+.rsi-combo {
+  background: var(--bg3);
+  border: 1px solid rgba(245, 158, 11, 0.2);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.rsi-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  gap: 8px;
+}
+.rsi-row + .rsi-row { border-top: 1px solid var(--border); }
+.rsi-row-left {}
+.rsi-row-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+.rsi-row-sub {
+  font-size: 11px;
+  color: var(--text3);
+}
+.rsi-row-right { text-align: right; flex-shrink: 0; }
+.rsi-row-dose {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.rsi-row-ml {
+  font-size: 12px;
+  color: var(--text2);
+  margin-top: 1px;
+}
+.rsi-row-dash {
+  font-size: 20px;
+  color: var(--text3);
+}
+.rsi-divider {
+  padding: 6px 14px;
+  font-size: 11px;
+  color: var(--text3);
+  text-align: center;
+  background: rgba(0,0,0,0.2);
+}
+
+/* --- DRUG CARDS --- */
+.drug-section {
+  padding: 0 12px;
+}
+.drug-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  padding: 14px 4px 6px;
+}
+.drug-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  margin-bottom: 8px;
+  overflow: hidden;
+  transition: opacity 0.2s;
+}
+.drug-card.dimmed { opacity: 0.35; pointer-events: none; }
+.drug-card.collapsed .drug-card-body { display: none; }
+.drug-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  min-height: 44px;
+  gap: 10px;
+  cursor: default;
+}
+.drug-card.collapsible .drug-card-header { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.drug-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.drug-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+.drug-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 20px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.badge-lbw { background: rgba(124, 58, 237, 0.2); color: #a78bfa; }
+.badge-tbw { background: rgba(8, 145, 178, 0.2); color: #67e8f9; }
+.badge-ibw { background: rgba(5, 150, 105, 0.2); color: #6ee7b7; }
+.drug-advanced-tag {
+  font-size: 10px;
+  color: var(--text3);
+  border: 1px solid var(--text3);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.drug-collapse-icon {
+  font-size: 12px;
+  color: var(--text3);
+  flex-shrink: 0;
+  transition: transform 0.2s;
+}
+.drug-card.collapsed .drug-collapse-icon { transform: rotate(-90deg); }
+.drug-card-body { padding: 0 14px 12px; border-top: 1px solid var(--border); }
+.drug-dose-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 10px 0 6px;
+  gap: 8px;
+}
+.drug-dose-left {}
+.drug-dose-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; }
+.drug-dose-range {
+  font-size: 13px;
+  color: var(--text2);
+  font-variant-numeric: tabular-nums;
+}
+.drug-dose-mid {
+  font-size: 11px;
+  color: var(--text3);
+  margin-top: 2px;
+}
+.drug-dose-right { text-align: right; flex-shrink: 0; }
+.drug-dose-mg {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.drug-dose-mg.empty { font-size: 18px; color: var(--text3); }
+.drug-dose-ml {
+  font-size: 13px;
+  color: var(--text2);
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.drug-conc-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+}
+.drug-conc-label { font-size: 11px; color: var(--text3); flex-shrink: 0; }
+.drug-conc-input {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 8px;
+  width: 72px;
+  text-align: center;
+  min-height: 44px;
+  outline: none;
+  -webkit-appearance: none;
+}
+.drug-conc-input:focus { border-color: var(--accent); }
+.drug-conc-unit { font-size: 11px; color: var(--text3); }
+
+/* --- FOOTER --- */
+.footer {
+  max-width: 640px;
+  margin: 20px auto 0;
+  padding: 0 12px;
+}
+.clear-btn {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 14px;
+  min-height: 48px;
+  cursor: pointer;
+  transition: all 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.clear-btn:active { background: rgba(239,68,68,0.08); }
+.disclaimer {
+  text-align: center;
+  font-size: 11px;
+  color: var(--text3);
+  margin-top: 12px;
+  line-height: 1.5;
+  padding: 0 4px;
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-row">
+    <h1>InductCalc<span>麻酔導入薬・RSI 用量計算</span></h1>
+    <div class="rsi-toggle" id="rsiToggle" role="button" aria-pressed="false" tabindex="0">
+      <div class="rsi-toggle-dot"></div>
+      <span class="rsi-toggle-label">RSI</span>
+    </div>
+  </div>
+</div>
+
+<div class="content">
+
+  <!-- PATIENT INFO -->
+  <div class="card" style="margin-top:12px;">
+    <div class="card-header">
+      <span class="card-title">患者情報</span>
+    </div>
+    <div class="card-body">
+      <div class="input-grid">
+        <div class="input-group">
+          <label for="tbwInput">体重 (TBW)</label>
+          <input type="number" id="tbwInput" inputmode="decimal" placeholder="70" min="1" max="300" step="0.1" autocomplete="off">
+          <span class="input-unit">kg</span>
+        </div>
+        <div class="input-group">
+          <label for="heightInput">身長</label>
+          <input type="number" id="heightInput" inputmode="decimal" placeholder="170" min="50" max="250" step="1" autocomplete="off">
+          <span class="input-unit">cm</span>
+        </div>
+        <div class="input-group">
+          <label for="ageInput">年齢</label>
+          <input type="number" id="ageInput" inputmode="numeric" placeholder="50" min="0" max="120" step="1" autocomplete="off">
+          <span class="input-unit">歳</span>
+        </div>
+        <div class="input-group">
+          <label>性別</label>
+          <div class="sex-selector">
+            <button class="sex-btn active" id="sexM" type="button">男性</button>
+            <button class="sex-btn" id="sexF" type="button">女性</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Body weight summary -->
+      <div class="weight-summary" id="weightSummary">
+        <div class="weight-item">
+          <div class="weight-label">TBW</div>
+          <div class="weight-value empty" id="tbwDisplay">—</div>
+        </div>
+        <div class="weight-item">
+          <div class="weight-label">IBW</div>
+          <div class="weight-value empty" id="ibwDisplay">—</div>
+        </div>
+        <div class="weight-item">
+          <div class="weight-label">LBW</div>
+          <div class="weight-value empty" id="lbwDisplay">—</div>
+        </div>
+      </div>
+
+      <!-- Age unknown warning banner -->
+      <div class="banner warn" id="ageUnknownBanner" style="display:none;" role="alert">
+        <span class="banner-icon">⚠️</span>
+        <span><b>年齢未入力</b> — 高齢者用量が適用されていません。体重入力後は年齢も必ず入力してください。</span>
+      </div>
+
+      <!-- Elderly banner -->
+      <div class="banner warn" id="elderlyBanner" style="display:none;" role="alert">
+        <span class="banner-icon">⚠️</span>
+        <span>70歳以上 — 薬剤感受性↑（BIS↑、心予備能↓）<br>Propofol・Midazolam・Thiopental を <b>25–50% 減量</b>してください</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUCCINYLCHOLINE CONTRAINDICATIONS -->
+  <div class="card">
+    <div class="card-header" style="cursor:pointer;" id="ciHeader" role="button" aria-expanded="true">
+      <span class="card-title">SUX禁忌チェック</span>
+      <span style="font-size:12px;color:var(--text3);" id="ciToggleLabel">▼</span>
+    </div>
+    <div id="ciBody" class="ci-section">
+      <div class="ci-checks">
+        <label class="ci-check-row" for="ci_mh">
+          <input type="checkbox" id="ci_mh" class="ci-checkbox">
+          <span class="ci-check-label">悪性高熱歴（本人 / 家族）</span>
+        </label>
+        <label class="ci-check-row" for="ci_dmd">
+          <input type="checkbox" id="ci_dmd" class="ci-checkbox">
+          <span class="ci-check-label">デュシェンヌ型筋ジストロフィー</span>
+        </label>
+        <label class="ci-check-row" for="ci_hyperK">
+          <input type="checkbox" id="ci_hyperK" class="ci-checkbox">
+          <span class="ci-check-label">高カリウム血症リスク（熱傷・長期廃用）</span>
+        </label>
+        <label class="ci-check-row" for="ci_cholinesterase">
+          <input type="checkbox" id="ci_cholinesterase" class="ci-checkbox">
+          <span class="ci-check-label">偽コリンエステラーゼ異常歴</span>
+        </label>
+      </div>
+      <div class="banner danger" id="suxCiBanner" style="display:none;" role="alert">
+        <span class="banner-icon">🚫</span>
+        <span><b>Succinylcholine 禁忌</b><br>Rocuronium RSI（1.2 mg/kg）+ Sugammadex 準備 を検討してください</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RSI SECTION (shown when RSI mode ON) -->
+  <div class="card" id="rsiSection" style="display:none; border-color:rgba(245,158,11,0.3);">
+    <div class="card-header" style="border-bottom-color:rgba(245,158,11,0.2);">
+      <span class="card-title" style="color:var(--rsi-on);">⚡ RSI コンビネーション</span>
+    </div>
+    <div class="rsi-section">
+      <!-- Hypnotic selector -->
+      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">催眠薬</div>
+      <div class="rsi-selector" id="rsiHypnoticSelector">
+        <button class="rsi-sel-btn active" data-hyp="ketamine" type="button">Ketamine</button>
+        <button class="rsi-sel-btn" data-hyp="propofol" type="button">Propofol</button>
+      </div>
+      <!-- NMB selector -->
+      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;margin-top:10px;text-transform:uppercase;letter-spacing:0.5px;">筋弛緩薬</div>
+      <div class="rsi-selector" id="rsiNmbSelector">
+        <button class="rsi-sel-btn active" data-nmb="sux" type="button">SUX</button>
+        <button class="rsi-sel-btn" data-nmb="roc" type="button">Roc（高用量）</button>
+      </div>
+      <!-- Combo display -->
+      <div class="rsi-combo" id="rsiCombo" style="margin-top:10px;">
+        <!-- Row: hypnotic -->
+        <div class="rsi-row" id="rsiHypRow">
+          <div class="rsi-row-left">
+            <div class="rsi-row-name" id="rsiHypName">Ketamine</div>
+            <div class="rsi-row-sub" id="rsiHypSub">1.5 mg/kg TBW</div>
+          </div>
+          <div class="rsi-row-right">
+            <div class="rsi-row-dose" id="rsiHypDose">—</div>
+            <div class="rsi-row-ml" id="rsiHypMl">— mL</div>
+          </div>
+        </div>
+        <!-- Row: NMB -->
+        <div class="rsi-row" id="rsiNmbRow">
+          <div class="rsi-row-left">
+            <div class="rsi-row-name" id="rsiNmbName">Succinylcholine</div>
+            <div class="rsi-row-sub" id="rsiNmbSub">1.5 mg/kg TBW</div>
+          </div>
+          <div class="rsi-row-right">
+            <div class="rsi-row-dose" id="rsiNmbDose">—</div>
+            <div class="rsi-row-ml" id="rsiNmbMl">— mL</div>
+          </div>
+        </div>
+      </div>
+      <!-- SUX CI warning in RSI mode -->
+      <div class="banner danger" id="rsiSuxCiWarn" style="display:none; margin-top:8px;" role="alert">
+        <span class="banner-icon">🚫</span>
+        <span>SUX禁忌あり — 筋弛緩薬は Roc に切り替えてください</span>
+      </div>
+      <!-- Sugammadex warning -->
+      <div class="banner sugammadex" id="rsiSugammadexBanner" style="display:none;" role="alert">
+        <span class="banner-icon">⚠️</span>
+        <div>
+          <b>Sugammadex 16 mg/kg（IBW）準備必須</b><br>
+          <span id="rsiSugaDoseText" style="font-size:13px;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DRUG CARDS: HYPNOTICS -->
+  <div class="drug-section">
+    <div class="drug-section-label">催眠薬（Hypnotics）</div>
+
+    <!-- Propofol -->
+    <div class="drug-card" id="card-propofol">
+      <div class="drug-card-header">
+        <div>
+          <div class="drug-name-row">
+            <span class="drug-name">Propofol</span>
+            <span class="drug-badge badge-lbw">LBW</span>
+          </div>
+        </div>
+      </div>
+      <div class="drug-card-body">
+        <div class="drug-dose-row">
+          <div class="drug-dose-left">
+            <div class="drug-dose-label">用量範囲</div>
+            <div class="drug-dose-range" id="propofol-range">— mg</div>
+            <div class="drug-dose-mid" id="propofol-mid"></div>
+          </div>
+          <div class="drug-dose-right">
+            <div class="drug-dose-mg" id="propofol-mid-mg">—</div>
+            <div class="drug-dose-ml" id="propofol-ml">— mL</div>
+          </div>
+        </div>
+        <div class="drug-conc-row">
+          <span class="drug-conc-label">濃度</span>
+          <input type="number" class="drug-conc-input" data-drug="propofol" value="10" min="1" max="200" inputmode="decimal">
+          <span class="drug-conc-unit">mg/mL</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ketamine -->
+    <div class="drug-card" id="card-ketamine">
+      <div class="drug-card-header">
+        <div>
+          <div class="drug-name-row">
+            <span class="drug-name">Ketamine</span>
+            <span class="drug-badge badge-tbw">TBW</span>
+          </div>
+        </div>
+      </div>
+      <div class="drug-card-body">
+        <div class="drug-dose-row">
+          <div class="drug-dose-left">
+            <div class="drug-dose-label">用量範囲</div>
+            <div class="drug-dose-range" id="ketamine-range">— mg</div>
+            <div class="drug-dose-mid" id="ketamine-mid"></div>
+          </div>
+          <div class="drug-dose-right">
+            <div class="drug-dose-mg" id="ketamine-mid-mg">—</div>
+            <div class="drug-dose-ml" id="ketamine-ml">— mL</div>
+          </div>
+        </div>
+        <div class="drug-conc-row">
+          <span class="drug-conc-label">濃度</span>
+          <input type="number" class="drug-conc-input" data-drug="ketamine" value="50" min="1" max="200" inputmode="decimal">
+          <span class="drug-conc-unit">mg/mL</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Midazolam -->
+    <div class="drug-card" id="card-midazolam">
+      <div class="drug-card-header">
+        <div>
+          <div class="drug-name-row">
+            <span class="drug-name">Midazolam</span>
+            <span class="drug-badge badge-ibw">IBW</span>
+          </div>
+        </div>
+      </div>
+      <div class="drug-card-body">
+        <div class="drug-dose-row">
+          <div class="drug-dose-left">
+            <div class="drug-dose-label">用量範囲（上限 20 mg）</div>
+            <div class="drug-dose-range" id="midazolam-range">— mg</div>
+            <div class="drug-dose-mid" id="midazolam-mid"></div>
+          </div>
+          <div class="drug-dose-right">
+            <div class="drug-dose-mg" id="midazolam-mid-mg">—</div>
+            <div class="drug-dose-ml" id="midazolam-ml">— mL</div>
+          </div>
+        </div>
+        <div class="drug-conc-row">
+          <span class="drug-conc-label">濃度</span>
+          <input type="number" class="drug-conc-input" data-drug="midazolam" value="5" min="1" max="200" inputmode="decimal">
+          <span class="drug-conc-unit">mg/mL</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Thiopental (collapsed by default) -->
+    <div class="drug-card collapsible collapsed" id="card-thiopental">
+      <div class="drug-card-header" id="thiopentalHeader">
+        <div>
+          <div class="drug-name-row">
+            <span class="drug-name">Thiopental</span>
+            <span class="drug-badge badge-lbw">LBW</span>
+            <span class="drug-advanced-tag">地域要確認</span>
+          </div>
+        </div>
+        <span class="drug-collapse-icon">▼</span>
+      </div>
+      <div class="drug-card-body">
+        <div class="drug-dose-row">
+          <div class="drug-dose-left">
+            <div class="drug-dose-label">用量範囲</div>
+            <div class="drug-dose-range" id="thiopental-range">— mg</div>
+            <div class="drug-dose-mid" id="thiopental-mid"></div>
+          </div>
+          <div class="drug-dose-right">
+            <div class="drug-dose-mg" id="thiopental-mid-mg">—</div>
+            <div class="drug-dose-ml" id="thiopental-ml">— mL</div>
+          </div>
+        </div>
+        <div class="drug-conc-row">
+          <span class="drug-conc-label">濃度</span>
+          <input type="number" class="drug-conc-input" data-drug="thiopental" value="25" min="1" max="200" inputmode="decimal">
+          <span class="drug-conc-unit">mg/mL（2.5%溶液）</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- NMBA SECTION -->
+    <div class="drug-section-label" style="padding-top:6px;">筋弛緩薬（NMBAs）</div>
+
+    <!-- Succinylcholine -->
+    <div class="drug-card" id="card-sux">
+      <div class="drug-card-header">
+        <div>
+          <div class="drug-name-row">
+            <span class="drug-name">Succinylcholine</span>
+            <span class="drug-badge badge-tbw">TBW</span>
+          </div>
+        </div>
+      </div>
+      <div class="drug-card-body">
+        <div class="drug-dose-row">
+          <div class="drug-dose-left">
+            <div class="drug-dose-label">用量範囲</div>
+            <div class="drug-dose-range" id="sux-range">— mg</div>
+            <div class="drug-dose-mid" id="sux-mid">RSI: —</div>
+          </div>
+          <div class="drug-dose-right">
+            <div class="drug-dose-mg" id="sux-mid-mg">—</div>
+            <div class="drug-dose-ml" id="sux-ml">— mL</div>
+          </div>
+        </div>
+        <div class="drug-conc-row">
+          <span class="drug-conc-label">濃度</span>
+          <input type="number" class="drug-conc-input" data-drug="sux" value="20" min="1" max="200" inputmode="decimal">
+          <span class="drug-conc-unit">mg/mL（2%溶液）</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rocuronium -->
+    <div class="drug-card" id="card-roc">
+      <div class="drug-card-header">
+        <div>
+          <div class="drug-name-row">
+            <span class="drug-name">Rocuronium</span>
+            <span class="drug-badge badge-ibw">IBW/TBW†</span>
+          </div>
+        </div>
+      </div>
+      <div class="drug-card-body">
+        <div class="drug-dose-row">
+          <div class="drug-dose-left">
+            <div class="drug-dose-label">通常用量（0.6–0.8 mg/kg IBW）</div>
+            <div class="drug-dose-range" id="roc-range">— mg</div>
+            <div class="drug-dose-mid" id="roc-mid">RSI: —</div>
+          </div>
+          <div class="drug-dose-right">
+            <div class="drug-dose-mg" id="roc-mid-mg">—</div>
+            <div class="drug-dose-ml" id="roc-ml">— mL</div>
+          </div>
+        </div>
+        <div class="drug-conc-row">
+          <span class="drug-conc-label">濃度</span>
+          <input type="number" class="drug-conc-input" data-drug="roc" value="10" min="1" max="200" inputmode="decimal">
+          <span class="drug-conc-unit">mg/mL</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cisatracurium -->
+    <div class="drug-card" id="card-cis">
+      <div class="drug-card-header">
+        <div>
+          <div class="drug-name-row">
+            <span class="drug-name">Cisatracurium</span>
+            <span class="drug-badge badge-ibw">IBW</span>
+          </div>
+        </div>
+      </div>
+      <div class="drug-card-body">
+        <div class="drug-dose-row">
+          <div class="drug-dose-left">
+            <div class="drug-dose-label">用量範囲</div>
+            <div class="drug-dose-range" id="cis-range">— mg</div>
+            <div class="drug-dose-mid" id="cis-mid"></div>
+          </div>
+          <div class="drug-dose-right">
+            <div class="drug-dose-mg" id="cis-mid-mg">—</div>
+            <div class="drug-dose-ml" id="cis-ml">— mL</div>
+          </div>
+        </div>
+        <div class="drug-conc-row">
+          <span class="drug-conc-label">濃度</span>
+          <input type="number" class="drug-conc-input" data-drug="cis" value="2" min="1" max="200" inputmode="decimal">
+          <span class="drug-conc-unit">mg/mL</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /drug-section -->
+</div><!-- /content -->
+
+<!-- FOOTER -->
+<div class="footer">
+  <button class="clear-btn" id="clearBtn" type="button">データをクリア</button>
+  <p class="disclaimer">本ツールは臨床判断を補助するものです。最終判断は担当医が行ってください。<br>InductCalc v1.0 — 完全オフライン動作</p>
+</div>
+
+<script>
+(function() {
+'use strict';
+
+// ── STATE ──────────────────────────────────────────────────────────────────
+const state = {
+  tbw: null,
+  heightCm: null,
+  age: null,
+  sex: 'M',
+  rsiMode: false,
+  rsiHypnotic: 'ketamine',
+  rsiNmb: 'sux',
+  ci: { mh: false, dmd: false, hyperK: false, cholinesterase: false },
+  customConc: {
+    propofol: 10, ketamine: 50, midazolam: 5,
+    thiopental: 25, sux: 20, roc: 10, cis: 2
+  },
+  ibw: null,
+  lbw: null,
+  ciOpen: true
+};
+
+// ── COMPUTED WEIGHTS ──────────────────────────────────────────────────────
+function computeWeights() {
+  const { tbw, heightCm, sex } = state;
+  if (!tbw || !heightCm || tbw <= 0 || heightCm <= 0) {
+    state.ibw = null;
+    state.lbw = null;
+    return;
+  }
+  // IBW (Devine)
+  const heightIn = heightCm / 2.54;
+  let ibw = sex === 'M'
+    ? 50 + 2.3 * (heightIn - 60)
+    : 45.5 + 2.3 * (heightIn - 60);
+  if (ibw < 30) ibw = 30;       // floor
+  if (ibw > tbw) ibw = tbw;     // cap at TBW
+
+  // LBW (Janmahasatian)
+  const bmi = tbw / ((heightCm / 100) ** 2);
+  let lbw = sex === 'M'
+    ? 9270 * tbw / (6680 + 216 * bmi)
+    : 9270 * tbw / (8780 + 244 * bmi);
+  lbw = Math.min(lbw, tbw);     // never exceed TBW
+  if (lbw < 10) lbw = 10;       // floor
+
+  state.ibw = ibw;
+  state.lbw = lbw;
+}
+
+// ── DRUG CONFIG ───────────────────────────────────────────────────────────
+// Each entry: refFn(weights) → reference weight
+//   low, high: mg/kg multipliers
+//   elderlyLow, elderlyHigh: mg/kg multipliers for age ≥70
+//   maxDose: absolute upper cap in mg (optional)
+//   conc: default mg/mL
+const drugConfig = {
+  propofol: {
+    refFn: (w) => w.lbw,
+    low: 1.5, high: 2.5,
+    elderlyLow: 0.5, elderlyHigh: 1.5,
+    conc: 10
+  },
+  propofol_rsi: {
+    refFn: (w) => w.lbw,
+    low: 1.5, high: 1.5,
+    elderlyLow: 0.5, elderlyHigh: 1.5,
+    conc: 10
+  },
+  ketamine: {
+    refFn: (w) => w.tbw,
+    low: 1.0, high: 2.0,
+    elderlyLow: 1.0, elderlyHigh: 2.0,
+    conc: 50
+  },
+  ketamine_rsi: {
+    refFn: (w) => w.tbw,
+    low: 1.5, high: 1.5,
+    elderlyLow: 1.5, elderlyHigh: 1.5,
+    conc: 50
+  },
+  thiopental: {
+    refFn: (w) => w.lbw,
+    low: 3.0, high: 5.0,
+    elderlyLow: 2.0, elderlyHigh: 3.0,
+    conc: 25
+  },
+  midazolam: {
+    refFn: (w) => w.ibw,
+    low: 0.1, high: 0.2,
+    elderlyLow: 0.05, elderlyHigh: 0.1,
+    maxDose: 20,
+    conc: 5
+  },
+  sux: {
+    refFn: (w) => w.tbw,
+    low: 1.0, high: 1.5,
+    elderlyLow: 1.0, elderlyHigh: 1.5,
+    conc: 20,
+    rsiMult: 1.5
+  },
+  sux_rsi: {
+    refFn: (w) => w.tbw,
+    low: 1.5, high: 1.5,
+    elderlyLow: 1.5, elderlyHigh: 1.5,
+    conc: 20
+  },
+  roc_normal: {
+    refFn: (w) => w.ibw,
+    low: 0.6, high: 0.8,
+    elderlyLow: 0.6, elderlyHigh: 0.8,
+    conc: 10
+  },
+  roc_rsi: {
+    // Non-obese (TBW ≤ 1.3×IBW): TBW-based
+    // Obese (TBW > 1.3×IBW): IBW-based
+    refFn: (w) => w.tbw > 1.3 * w.ibw ? w.ibw : w.tbw,
+    low: 1.2, high: 1.2,
+    elderlyLow: 1.2, elderlyHigh: 1.2,
+    conc: 10
+  },
+  cis: {
+    refFn: (w) => w.ibw,
+    low: 0.1, high: 0.2,
+    elderlyLow: 0.1, elderlyHigh: 0.2,
+    conc: 2
+  }
+};
+
+function calcDose(key, weights, age, concOverride) {
+  const cfg = drugConfig[key];
+  if (!cfg) return null;
+  const ref = cfg.refFn(weights);
+  if (!ref || ref <= 0) return null;
+  const isElderly = age >= 70;
+  const lowMult = isElderly ? cfg.elderlyLow : cfg.low;
+  const highMult = isElderly ? cfg.elderlyHigh : cfg.high;
+  let low = lowMult * ref;
+  let high = highMult * ref;
+  if (cfg.maxDose) {
+    low = Math.min(low, cfg.maxDose);
+    high = Math.min(high, cfg.maxDose);
+  }
+  const mid = (low + high) / 2;
+  const conc = concOverride || cfg.conc;
+  return {
+    ref: ref,
+    low: low,
+    high: high,
+    mid: mid,
+    midMl: mid / conc
+  };
+}
+
+// ── FORMAT ────────────────────────────────────────────────────────────────
+function fmt(n, digits) {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  return n.toFixed(digits !== undefined ? digits : 1);
+}
+function fmtDose(mg) {
+  if (!mg && mg !== 0) return '—';
+  return mg >= 100 ? Math.round(mg) + ' mg' : mg.toFixed(1) + ' mg';
+}
+function fmtMl(ml) {
+  if (!ml && ml !== 0) return '— mL';
+  return ml.toFixed(1) + ' mL';
+}
+function fmtRange(low, high) {
+  if (!low || !high) return '— mg';
+  const l = low >= 100 ? Math.round(low) : low.toFixed(1);
+  const h = high >= 100 ? Math.round(high) : high.toFixed(1);
+  return l + ' – ' + h + ' mg';
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────
+function renderWeights() {
+  const hasData = state.tbw && state.heightCm;
+  const tbwEl = document.getElementById('tbwDisplay');
+  const ibwEl = document.getElementById('ibwDisplay');
+  const lbwEl = document.getElementById('lbwDisplay');
+
+  if (state.tbw) {
+    tbwEl.textContent = state.tbw.toFixed(1) + ' kg';
+    tbwEl.className = 'weight-value';
+  } else {
+    tbwEl.textContent = '—';
+    tbwEl.className = 'weight-value empty';
+  }
+
+  if (hasData && state.ibw) {
+    ibwEl.textContent = state.ibw.toFixed(1) + ' kg';
+    ibwEl.className = 'weight-value';
+    lbwEl.textContent = state.lbw.toFixed(1) + ' kg';
+    lbwEl.className = 'weight-value';
+  } else {
+    ibwEl.textContent = '—';
+    ibwEl.className = 'weight-value empty';
+    lbwEl.textContent = '—';
+    lbwEl.className = 'weight-value empty';
+  }
+}
+
+function renderBanners() {
+  const elderly = state.age && state.age >= 70;
+  document.getElementById('elderlyBanner').style.display = elderly ? '' : 'none';
+
+  // Age unknown warning: show when body comp is entered but age is not
+  const hasBodyComp = !!(state.tbw && state.heightCm);
+  const ageUnknown = hasBodyComp && !state.age;
+  document.getElementById('ageUnknownBanner').style.display = ageUnknown ? '' : 'none';
+
+  const anyCI = Object.values(state.ci).some(Boolean);
+  document.getElementById('suxCiBanner').style.display = anyCI ? '' : 'none';
+  document.getElementById('card-sux').classList.toggle('dimmed', anyCI);
+}
+
+function renderDrugCard(key, weights, age) {
+  const conc = state.customConc[key] || drugConfig[key]?.conc || 1;
+  const result = (weights.ibw && weights.lbw && weights.tbw)
+    ? calcDose(key, weights, age, conc)
+    : null;
+
+  // For Rocuronium, show normal dose in card body; RSI in sub-label
+  if (key === 'roc') {
+    const hasWeights = !!(weights.ibw && weights.lbw && weights.tbw);
+    const rocResult = hasWeights ? calcDose('roc_normal', weights, age, conc) : null;
+    const rsiResult = hasWeights ? calcDose('roc_rsi', weights, age, state.customConc['roc'] || 10) : null;
+    const rangeEl = document.getElementById('roc-range');
+    const midEl = document.getElementById('roc-mid');
+    const midMgEl = document.getElementById('roc-mid-mg');
+    const mlEl = document.getElementById('roc-ml');
+    if (rocResult) {
+      rangeEl.textContent = fmtRange(rocResult.low, rocResult.high);
+      midMgEl.textContent = fmtDose(rocResult.mid);
+      mlEl.textContent = fmtMl(rocResult.midMl);
+      midMgEl.className = 'drug-dose-mg';
+      // Hide RSI sub-label when RSI mode is ON (avoid duplicate with RSI section)
+      if (!state.rsiMode) {
+        const rsiDose = rsiResult ? rsiResult.low : null;
+        const rsiRef = (weights.tbw > 1.3 * weights.ibw) ? 'IBW' : 'TBW';
+        midEl.textContent = rsiDose ? 'RSI 1.2 mg/kg ' + rsiRef + '：' + fmtDose(rsiDose) : 'RSI: —';
+      } else {
+        midEl.textContent = '';
+      }
+    } else {
+      rangeEl.textContent = '— mg';
+      midEl.textContent = 'RSI: —';
+      midMgEl.textContent = '—';
+      midMgEl.className = 'drug-dose-mg empty';
+      mlEl.textContent = '— mL';
+    }
+    return;
+  }
+
+  // SUX card: show range + RSI dose
+  if (key === 'sux') {
+    const suxResult = result;
+    const rangeEl = document.getElementById('sux-range');
+    const midEl = document.getElementById('sux-mid');
+    const midMgEl = document.getElementById('sux-mid-mg');
+    const mlEl = document.getElementById('sux-ml');
+    if (suxResult && weights.tbw) {
+      rangeEl.textContent = fmtRange(suxResult.low, suxResult.high);
+      midMgEl.textContent = fmtDose(suxResult.mid);
+      mlEl.textContent = fmtMl(suxResult.midMl);
+      midMgEl.className = 'drug-dose-mg';
+      // Hide RSI sub-label when RSI mode is ON (avoid duplicate with RSI section)
+      if (!state.rsiMode) {
+        const rsiDose = 1.5 * weights.tbw;
+        midEl.textContent = 'RSI 1.5 mg/kg：' + fmtDose(rsiDose);
+      } else {
+        midEl.textContent = '';
+      }
+    } else {
+      rangeEl.textContent = '— mg';
+      midEl.textContent = 'RSI: —';
+      midMgEl.textContent = '—';
+      midMgEl.className = 'drug-dose-mg empty';
+      mlEl.textContent = '— mL';
+    }
+    return;
+  }
+
+  // Generic cards
+  const rangeEl = document.getElementById(key + '-range');
+  const midEl = document.getElementById(key + '-mid');
+  const midMgEl = document.getElementById(key + '-mid-mg');
+  const mlEl = document.getElementById(key + '-ml');
+  if (!rangeEl) return;
+
+  if (result) {
+    rangeEl.textContent = fmtRange(result.low, result.high);
+    midMgEl.textContent = fmtDose(result.mid);
+    mlEl.textContent = fmtMl(result.midMl);
+    midMgEl.className = 'drug-dose-mg';
+    if (key === 'ketamine') {
+      // Hide RSI sub-label when RSI mode is ON (avoid duplicate with RSI section)
+      if (!state.rsiMode) {
+        const rsiDose = weights.tbw ? 1.5 * weights.tbw : null;
+        midEl.textContent = rsiDose ? 'RSI 1.5 mg/kg：' + fmtDose(rsiDose) : '';
+      } else {
+        if (midEl) midEl.textContent = '';
+      }
+    }
+  } else {
+    rangeEl.textContent = '— mg';
+    if (midEl) midEl.textContent = '';
+    midMgEl.textContent = '—';
+    midMgEl.className = 'drug-dose-mg empty';
+    mlEl.textContent = '— mL';
+  }
+}
+
+function renderRSISection() {
+  const rsiSec = document.getElementById('rsiSection');
+  rsiSec.style.display = state.rsiMode ? '' : 'none';
+  if (!state.rsiMode) return;
+
+  const weights = { tbw: state.tbw, ibw: state.ibw, lbw: state.lbw };
+  const age = state.age || 50;
+  const anyCI = Object.values(state.ci).some(Boolean);
+
+  // Hypnotic row
+  const hypKey = state.rsiHypnotic === 'propofol' ? 'propofol_rsi' : 'ketamine_rsi';
+  const hypCfg = state.rsiHypnotic === 'propofol'
+    ? { name: 'Propofol', sub: '1.5 mg/kg LBW', conc: state.customConc.propofol }
+    : { name: 'Ketamine', sub: '1.5 mg/kg TBW', conc: state.customConc.ketamine };
+
+  const hypResult = (weights.ibw && weights.lbw && weights.tbw)
+    ? calcDose(hypKey, weights, age, hypCfg.conc)
+    : null;
+
+  document.getElementById('rsiHypName').textContent = hypCfg.name;
+  document.getElementById('rsiHypSub').textContent = hypCfg.sub;
+  document.getElementById('rsiHypDose').textContent = hypResult ? fmtDose(hypResult.mid) : '—';
+  document.getElementById('rsiHypMl').textContent = hypResult ? fmtMl(hypResult.midMl) : '— mL';
+
+  // NMB row
+  const isRocRSI = state.rsiNmb === 'roc';
+  const nmbKey = isRocRSI ? 'roc_rsi' : 'sux_rsi';
+  const isFatRSI = weights.tbw && weights.ibw && weights.tbw > 1.3 * weights.ibw;
+  const nmbCfg = isRocRSI
+    ? { name: 'Rocuronium', sub: '1.2 mg/kg ' + (isFatRSI ? 'IBW（肥満）' : 'TBW'), conc: state.customConc.roc }
+    : { name: 'Succinylcholine', sub: '1.5 mg/kg TBW', conc: state.customConc.sux };
+
+  const nmbResult = (weights.ibw && weights.lbw && weights.tbw)
+    ? calcDose(nmbKey, weights, age, nmbCfg.conc)
+    : null;
+
+  document.getElementById('rsiNmbName').textContent = nmbCfg.name;
+  document.getElementById('rsiNmbSub').textContent = nmbCfg.sub;
+  document.getElementById('rsiNmbDose').textContent = nmbResult ? fmtDose(nmbResult.mid) : '—';
+  document.getElementById('rsiNmbMl').textContent = nmbResult ? fmtMl(nmbResult.midMl) : '— mL';
+
+  // SUX CI warning in RSI mode
+  document.getElementById('rsiSuxCiWarn').style.display =
+    (anyCI && state.rsiNmb === 'sux') ? '' : 'none';
+
+  // Sugammadex banner (only when Roc RSI selected)
+  const sugaBanner = document.getElementById('rsiSugammadexBanner');
+  if (isRocRSI) {
+    sugaBanner.style.display = '';
+    if (weights.ibw) {
+      const sugaDose = 16 * weights.ibw;
+      const sugaMl = sugaDose / 200; // Bridion 200mg/2mL = 100mg/mL → for 16mg/kg IBW
+      // Bridion: 200mg/2mL vial = 100mg/mL
+      const sugaMlActual = sugaDose / 100;
+      document.getElementById('rsiSugaDoseText').textContent =
+        fmt(sugaDose, 0) + ' mg → ' + fmt(sugaMlActual, 1) + ' mL（100 mg/mL）@IBW ' + fmt(weights.ibw, 1) + ' kg';
+    } else {
+      document.getElementById('rsiSugaDoseText').textContent = '（体重・身長を入力してください）';
+    }
+  } else {
+    sugaBanner.style.display = 'none';
+  }
+}
+
+function renderAll() {
+  computeWeights();
+  renderWeights();
+  renderBanners();
+
+  const weights = {
+    tbw: state.tbw,
+    ibw: state.ibw,
+    lbw: state.lbw
+  };
+  const age = state.age || 50;
+
+  ['propofol', 'ketamine', 'midazolam', 'thiopental', 'sux', 'roc', 'cis'].forEach(key => {
+    renderDrugCard(key, weights, age);
+  });
+
+  renderRSISection();
+  saveState();
+}
+
+// ── LOCAL STORAGE ─────────────────────────────────────────────────────────
+const LS_KEY = 'inductcalc_v1';
+let saveTimer = null;
+
+function saveState() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      const data = {
+        tbw: state.tbw,
+        heightCm: state.heightCm,
+        age: state.age,
+        sex: state.sex,
+        rsiMode: state.rsiMode,
+        rsiHypnotic: state.rsiHypnotic,
+        rsiNmb: state.rsiNmb,
+        ci: { ...state.ci },
+        customConc: { ...state.customConc }
+      };
+      localStorage.setItem(LS_KEY, JSON.stringify(data));
+    } catch (e) { /* private browsing */ }
+  }, 300);
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data.tbw && data.tbw > 0 && data.tbw <= 300) state.tbw = data.tbw;
+    if (data.heightCm && data.heightCm > 50 && data.heightCm <= 250) state.heightCm = data.heightCm;
+    if (data.age && data.age >= 0 && data.age <= 120) state.age = data.age;
+    if (data.sex === 'M' || data.sex === 'F') state.sex = data.sex;
+    if (typeof data.rsiMode === 'boolean') state.rsiMode = data.rsiMode;
+    if (data.rsiHypnotic) state.rsiHypnotic = data.rsiHypnotic;
+    if (data.rsiNmb) state.rsiNmb = data.rsiNmb;
+    if (data.ci) Object.assign(state.ci, data.ci);
+    if (data.customConc) Object.assign(state.customConc, data.customConc);
+  } catch (e) { /* corrupted */ }
+}
+
+function clearData() {
+  if (!confirm('入力データをすべてクリアしますか？')) return;
+  try { localStorage.removeItem(LS_KEY); } catch (e) {}
+  state.tbw = null;
+  state.heightCm = null;
+  state.age = null;
+  state.sex = 'M';
+  state.rsiMode = false;
+  state.rsiHypnotic = 'ketamine';
+  state.rsiNmb = 'sux';
+  state.ci = { mh: false, dmd: false, hyperK: false, cholinesterase: false };
+  state.customConc = { propofol: 10, ketamine: 50, midazolam: 5, thiopental: 25, sux: 20, roc: 10, cis: 2 };
+
+  // Reset UI
+  document.getElementById('tbwInput').value = '';
+  document.getElementById('heightInput').value = '';
+  document.getElementById('ageInput').value = '';
+  setSex('M');
+  document.querySelectorAll('.ci-checkbox').forEach(cb => cb.checked = false);
+  document.querySelectorAll('.drug-conc-input').forEach(input => {
+    const drug = input.dataset.drug;
+    if (drug && state.customConc[drug] !== undefined) {
+      input.value = state.customConc[drug];
+    }
+  });
+  updateRSIToggleUI();
+  updateRSISelectors();
+  renderAll();
+}
+
+// ── EVENT BINDING ─────────────────────────────────────────────────────────
+function setSex(sex) {
+  state.sex = sex;
+  document.getElementById('sexM').className = 'sex-btn' + (sex === 'M' ? ' active' : '');
+  document.getElementById('sexF').className = 'sex-btn' + (sex === 'F' ? ' active' : '');
+}
+
+function updateRSIToggleUI() {
+  const toggle = document.getElementById('rsiToggle');
+  toggle.classList.toggle('active', state.rsiMode);
+  toggle.setAttribute('aria-pressed', state.rsiMode ? 'true' : 'false');
+}
+
+function updateRSISelectors() {
+  document.querySelectorAll('#rsiHypnoticSelector .rsi-sel-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.hyp === state.rsiHypnotic);
+  });
+  document.querySelectorAll('#rsiNmbSelector .rsi-sel-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.nmb === state.rsiNmb);
+  });
+}
+
+function initEvents() {
+  // TBW
+  document.getElementById('tbwInput').addEventListener('input', e => {
+    const v = parseFloat(e.target.value);
+    state.tbw = (v > 0 && v <= 300) ? v : null;
+    renderAll();
+  });
+
+  // Height
+  document.getElementById('heightInput').addEventListener('input', e => {
+    const v = parseFloat(e.target.value);
+    state.heightCm = (v > 50 && v <= 250) ? v : null;
+    renderAll();
+  });
+
+  // Age
+  document.getElementById('ageInput').addEventListener('input', e => {
+    const v = parseInt(e.target.value, 10);
+    state.age = (v >= 0 && v <= 120) ? v : null;
+    renderAll();
+  });
+
+  // Sex
+  document.getElementById('sexM').addEventListener('click', () => { setSex('M'); renderAll(); });
+  document.getElementById('sexF').addEventListener('click', () => { setSex('F'); renderAll(); });
+
+  // RSI toggle
+  document.getElementById('rsiToggle').addEventListener('click', () => {
+    state.rsiMode = !state.rsiMode;
+    updateRSIToggleUI();
+    renderAll();
+  });
+  document.getElementById('rsiToggle').addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      state.rsiMode = !state.rsiMode;
+      updateRSIToggleUI();
+      renderAll();
+    }
+  });
+
+  // RSI hypnotic selector
+  document.getElementById('rsiHypnoticSelector').addEventListener('click', e => {
+    const btn = e.target.closest('.rsi-sel-btn');
+    if (!btn) return;
+    state.rsiHypnotic = btn.dataset.hyp;
+    updateRSISelectors();
+    renderAll();
+  });
+
+  // RSI NMB selector
+  document.getElementById('rsiNmbSelector').addEventListener('click', e => {
+    const btn = e.target.closest('.rsi-sel-btn');
+    if (!btn) return;
+    state.rsiNmb = btn.dataset.nmb;
+    updateRSISelectors();
+    renderAll();
+  });
+
+  // Contraindication checkboxes
+  document.querySelectorAll('.ci-checkbox').forEach(cb => {
+    cb.addEventListener('change', () => {
+      state.ci.mh = document.getElementById('ci_mh').checked;
+      state.ci.dmd = document.getElementById('ci_dmd').checked;
+      state.ci.hyperK = document.getElementById('ci_hyperK').checked;
+      state.ci.cholinesterase = document.getElementById('ci_cholinesterase').checked;
+      renderAll();
+    });
+  });
+
+  // CI section collapse
+  document.getElementById('ciHeader').addEventListener('click', () => {
+    state.ciOpen = !state.ciOpen;
+    document.getElementById('ciBody').style.display = state.ciOpen ? '' : 'none';
+    document.getElementById('ciToggleLabel').textContent = state.ciOpen ? '▼' : '▶';
+  });
+
+  // Custom concentration inputs
+  document.querySelectorAll('.drug-conc-input').forEach(input => {
+    input.addEventListener('change', () => {
+      const drug = input.dataset.drug;
+      const v = parseFloat(input.value);
+      if (drug && v > 0 && v <= 999) {
+        state.customConc[drug] = v;
+        renderAll();
+      }
+    });
+  });
+
+  // Thiopental collapse
+  document.getElementById('thiopentalHeader').addEventListener('click', () => {
+    document.getElementById('card-thiopental').classList.toggle('collapsed');
+  });
+
+  // Clear data
+  document.getElementById('clearBtn').addEventListener('click', clearData);
+}
+
+// ── RESTORE UI FROM STATE ─────────────────────────────────────────────────
+function restoreUI() {
+  if (state.tbw) document.getElementById('tbwInput').value = state.tbw;
+  if (state.heightCm) document.getElementById('heightInput').value = state.heightCm;
+  if (state.age) document.getElementById('ageInput').value = state.age;
+  setSex(state.sex);
+
+  document.getElementById('ci_mh').checked = state.ci.mh;
+  document.getElementById('ci_dmd').checked = state.ci.dmd;
+  document.getElementById('ci_hyperK').checked = state.ci.hyperK;
+  document.getElementById('ci_cholinesterase').checked = state.ci.cholinesterase;
+
+  document.querySelectorAll('.drug-conc-input').forEach(input => {
+    const drug = input.dataset.drug;
+    if (drug && state.customConc[drug] !== undefined) {
+      input.value = state.customConc[drug];
+    }
+  });
+
+  updateRSIToggleUI();
+  updateRSISelectors();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────
+loadState();
+restoreUI();
+initEvents();
+renderAll();
+
+})();
+</script>
+</body>
+</html>
